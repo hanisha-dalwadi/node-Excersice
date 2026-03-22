@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>RSA Login</title>
+</head>
+<body>
+  <h2>Login</h2>
+  <input type="password" id="password" placeholder="Enter password">
+  <button onclick="login()">Login</button>
+
+  <script>
+    let publicKey;
+
+    // Fetch public key
+    fetch("/public-key")
+      .then(res => res.text())
+      .then(key => publicKey = key);
+
+    async function login() {
+      const password = document.getElementById("password").value;
+
+      // Convert to ArrayBuffer
+      const enc = new TextEncoder();
+      const data = enc.encode(password);
+
+      // Import public key
+      const key = await window.crypto.subtle.importKey(
+        "spki",
+        str2ab(publicKey),
+        { name: "RSA-OAEP", hash: "SHA-256" },
+        false,
+        ["encrypt"]
+      );
+
+      // Encrypt
+      const encrypted = await window.crypto.subtle.encrypt(
+        { name: "RSA-OAEP" },
+        key,
+        data
+      );
+
+      // Convert to base64
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(encrypted)));
+
+      // Send to server
+      fetch("/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ password: base64 })
+      })
+      .then(res => res.text())
+      .then(data => alert(data));
+    }
+
+    function str2ab(str) {
+      const binary = atob(str.replace(/-----.*?-----/g, '').replace(/\n/g, ''));
+      const buf = new ArrayBuffer(binary.length);
+      const view = new Uint8Array(buf);
+      for (let i = 0; i < binary.length; i++) {
+        view[i] = binary.charCodeAt(i);
+      }
+      return buf;
+    }
+  </script>
+</body>
+</html>
